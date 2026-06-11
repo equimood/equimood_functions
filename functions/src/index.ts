@@ -9,3 +9,4 @@ setGlobalOptions({ region: "europe-west1" });
 export { revenueCatWebhook } from "./webhook/payment";
 export { onNotificationCreated } from "./triggers/on_notification_created";
 export { placesAutocomplete, placeDetails } from "./callable/places";
+export { deleteAccount } from "./callable/account";
