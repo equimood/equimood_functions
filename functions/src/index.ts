@@ -11,3 +11,4 @@ export { onNotificationCreated } from "./triggers/on_notification_created";
 export { placesAutocomplete, placeDetails } from "./callable/places";
 export { deleteAccount } from "./callable/account";
 export { getAudioUrl } from "./callable/audio";
+export { getVideoUrl, getVideoThumbnailUrls } from "./callable/video";

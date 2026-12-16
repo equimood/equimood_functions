@@ -30,8 +30,22 @@ export function storagePathFromDownloadUrl(url: string): string | null {
 }
 
 /**
+ * Chemin Storage contenu dans un champ de document : soit une URL de
+ * téléchargement Firebase (CMS avec `storeUrl: true`), soit directement un
+ * chemin `dossier/fichier` (CMS avec `storeUrl: false`). `null` sinon.
+ */
+export function storagePathFromValue(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const v = value.trim();
+  if (!v) return null;
+  if (/^https?:\/\//i.test(v)) return storagePathFromDownloadUrl(v);
+  return v.replace(/^\/+/, "");
+}
+
+/**
  * Chemin Storage d'un document `audios` : `storagePath` s'il est renseigné
- * (audios issus du seed), sinon déduit de `url` (audios créés via le CMS).
+ * (audios issus du seed), sinon déduit de `url` (URL du CMS, ou simple
+ * chemin si le CMS ne stocke plus de lien permanent).
  * Renvoie `null` si aucun chemin exploitable, ou s'il sort de `audios/`.
  */
 export function resolveAudioPath(doc: {
@@ -41,8 +55,8 @@ export function resolveAudioPath(doc: {
   let path: string | null = null;
   if (typeof doc.storagePath === "string" && doc.storagePath.trim()) {
     path = doc.storagePath.trim();
-  } else if (typeof doc.url === "string" && doc.url.trim()) {
-    path = storagePathFromDownloadUrl(doc.url.trim());
+  } else {
+    path = storagePathFromValue(doc.url);
   }
   return isAllowedAudioPath(path) ? path : null;
 }

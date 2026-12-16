@@ -3,6 +3,7 @@ import * as admin from "firebase-admin";
 import * as logger from "firebase-functions/logger";
 
 import { RESPIRER_ID, RESPIRER_PATH, resolveAudioPath } from "./audio_path";
+import { requireAccount, signedReadUrl } from "./signing";
 
 /** Durée de validité de l'URL signée : 15 minutes. */
 const URL_TTL_MS = 15 * 60 * 1000;
@@ -17,26 +18,10 @@ const URL_TTL_MS = 15 * 60 * 1000;
  *
  * Exige un utilisateur connecté NON anonyme (compte e-mail).
  *
- * Droits IAM requis (une fois, avant le déploiement) : le compte de service
- * qui exécute la fonction (par défaut `<numéro-projet>-compute@developer
- * .gserviceaccount.com` pour les fonctions v2) doit pouvoir signer des blobs :
- * rôle « Créateur de jetons du compte de service »
- * (`roles/iam.serviceAccountTokenCreator`) sur lui-même, et l'API
- * « IAM Service Account Credentials » doit être activée.
+ * Droits IAM requis : voir `signedReadUrl` (signing.ts).
  */
 export const getAudioUrl = onCall(async (request) => {
-  const auth = request.auth;
-  if (!auth) {
-    throw new HttpsError("unauthenticated", "Connexion requise.");
-  }
-  const provider = (auth.token.firebase as { sign_in_provider?: string } | undefined)
-    ?.sign_in_provider;
-  if (provider === "anonymous") {
-    throw new HttpsError(
-      "permission-denied",
-      "Crée ton compte pour écouter les audios."
-    );
-  }
+  requireAccount(request, "Crée ton compte pour écouter les audios.");
 
   const audioId = String(request.data?.audioId ?? "").trim();
   if (!audioId || audioId.includes("/")) {
@@ -62,18 +47,11 @@ export const getAudioUrl = onCall(async (request) => {
   }
 
   try {
-    const file = admin.storage().bucket().file(path);
-    const [exists] = await file.exists();
-    if (!exists) {
+    const signed = await signedReadUrl(path, URL_TTL_MS);
+    if (!signed) {
       throw new HttpsError("not-found", "Fichier audio introuvable.");
     }
-    const expiresAt = Date.now() + URL_TTL_MS;
-    const [url] = await file.getSignedUrl({
-      version: "v4",
-      action: "read",
-      expires: expiresAt,
-    });
-    return { url, expiresAt };
+    return signed;
   } catch (e) {
     if (e instanceof HttpsError) throw e;
     logger.error(`[getAudioUrl] signature impossible pour ${path}`, e);
