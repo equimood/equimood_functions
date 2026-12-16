@@ -7,7 +7,8 @@ import * as logger from "firebase-functions/logger";
  * de l'utilisateur authentifié côté serveur (droits admin, donc pas de souci de
  * permissions ni de « recent login »), puis le compte Auth.
  *
- * Ordre : Storage → Firestore (`seances`, `echeances`, `users/{uid}`) → Auth.
+ * Ordre : Storage → Firestore (`seances`, `echeances`, `users/{uid}` et ses
+ * sous-collections, dont `likes`) → Auth.
  * L'Auth est supprimé EN DERNIER : si une étape échoue avant, l'utilisateur
  * reste connecté et peut relancer la suppression.
  *
@@ -30,7 +31,9 @@ export const deleteAccount = onCall(async (request) => {
     // 2. Firestore : documents possédés par l'utilisateur, puis son doc user.
     await deleteByUserId(db, "seances", uid);
     await deleteByUserId(db, "echeances", uid);
-    await db.collection("users").doc(uid).delete();
+    // recursiveDelete : supprime aussi les sous-collections (ex. les favoris
+    // `users/{uid}/likes`), qu'un simple delete() laisserait orphelines.
+    await db.recursiveDelete(db.collection("users").doc(uid));
 
     // 3. Auth : en dernier.
     await admin.auth().deleteUser(uid);
